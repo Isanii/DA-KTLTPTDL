@@ -1,0 +1,33 @@
+2026-05-18 13:27:04,895 - __main__ - INFO - Starting crawler application...
+2026-05-18 13:27:05,306 - apscheduler.scheduler - INFO - Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-05-18 13:27:05,307 - apscheduler.scheduler - INFO - Added job "Crawl GearVN every 6 hours" to job store "default"
+2026-05-18 13:27:05,307 - apscheduler.scheduler - INFO - Scheduler started
+2026-05-18 13:27:05,309 - app.scheduler - INFO - Scheduler started
+2026-05-18 13:27:05,309 - __main__ - INFO - Flask application context initialized
+2026-05-18 13:27:05,309 - __main__ - INFO - Starting GearVN API crawler...
+2026-05-18 13:27:05,360 - app.crawlers.base_crawler - INFO - Starting crawl for GearVN API
+2026-05-18 13:27:07,219 - app.crawlers.gearvn_api_crawler - INFO - Page 4: fetched 50 products
+2026-05-18 13:27:07,239 - app.crawlers.gearvn_api_crawler - INFO - Page 2: fetched 50 products
+2026-05-18 13:27:07,305 - app.crawlers.gearvn_api_crawler - INFO - Page 1: fetched 50 products
+2026-05-18 13:27:07,460 - app.crawlers.gearvn_api_crawler - INFO - Page 3: fetched 50 products
+2026-05-18 13:27:08,390 - app.crawlers.gearvn_api_crawler - INFO - Page 7: fetched 0 products
+2026-05-18 13:27:08,484 - app.crawlers.gearvn_api_crawler - INFO - Page 8: fetched 0 products
+2026-05-18 13:27:08,560 - app.crawlers.gearvn_api_crawler - INFO - Page 6: fetched 26 products
+2026-05-18 13:27:08,637 - app.crawlers.gearvn_api_crawler - INFO - Page 9: fetched 0 products
+2026-05-18 13:27:09,310 - app.crawlers.gearvn_api_crawler - INFO - Page 10: fetched 0 products
+2026-05-18 13:27:09,485 - app.crawlers.base_crawler - INFO - Page 4: processed 50 products, saved 50
+2026-05-18 13:27:10,470 - app.crawlers.base_crawler - INFO - Page 2: processed 50 products, saved 50
+2026-05-18 13:27:11,128 - app.crawlers.gearvn_api_crawler - INFO - Page 5: fetched 50 products
+2026-05-18 13:27:11,457 - app.crawlers.base_crawler - INFO - Page 1: processed 50 products, saved 50
+2026-05-18 13:27:12,491 - app.crawlers.base_crawler - INFO - Page 3: processed 50 products, saved 50
+2026-05-18 13:27:12,991 - app.crawlers.base_crawler - WARNING - Page 7: no products found
+2026-05-18 13:27:13,492 - app.crawlers.base_crawler - WARNING - Page 8: no products found
+2026-05-18 13:27:14,225 - app.crawlers.base_crawler - INFO - Page 6: processed 26 products, saved 26
+2026-05-18 13:27:14,725 - app.crawlers.base_crawler - WARNING - Page 9: no products found
+2026-05-18 13:27:15,226 - app.crawlers.base_crawler - WARNING - Page 10: no products found
+2026-05-18 13:27:16,164 - app.crawlers.base_crawler - INFO - Page 5: processed 50 products, saved 50
+2026-05-18 13:27:16,667 - app.crawlers.base_crawler - INFO - Crawl completed for GearVN API. Total products processed: 276
+2026-05-18 13:27:16,668 - app.crawlers.gearvn_api_crawler - INFO - GearVN crawl completed. Total products processed: 276
+2026-05-18 13:27:16,668 - __main__ - INFO - GearVN crawler completed. Processed 276 products.
+2026-05-18 13:27:16,668 - __main__ - INFO - All crawlers completed successfully.
+2026-05-18 13:27:16,668 - apscheduler.scheduler - INFO - Scheduler has been shut down

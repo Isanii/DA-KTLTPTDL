@@ -180,4 +180,7 @@ if __name__ == "__main__":
         level=logging.INFO,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     )
-    crawl_gearvn_gpu_api()
+    from app import create_app
+    app = create_app()
+    with app.app_context():
+        crawl_gearvn_gpu_api()
