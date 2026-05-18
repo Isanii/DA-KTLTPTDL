@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Trang chủ - Computer Hardware Analytics Platform{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h1>Chào mừng đến với Hệ thống Phân tích Linh kiện Máy tính</h1>
+        <p class="lead">Khám phá, so sánh và phân tích các sản phẩm linh kiện máy tính tốt nhất từ nhiều nguồn khác nhau.</p>
+    </div>
+    <div class="col-md-4 text-md-end">
+        <div class="input-group">
+            <form action="{{ url_for('search.search') }}" method="get" class="d-flex">
+                <input type="text" class="form-control me-2" name="q" placeholder="Tìm kiếm sản phẩm..." aria-label="Search">
+                <button class="btn btn-outline-success" type="submit">Tìm kiếm</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stats-card text-white bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">Tổng sản phẩm</h5>
+                <h3 class="card-text">{{ stats.total_products }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">Nguồn dữ liệu</h5>
+                <h3 class="card-text">{{ stats.total_sources }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card text-white bg-info">
+            <div class="card-body">
+                <h5 class="card-title">Thương hiệu</h5>
+                <h3 class="card-text">{{ stats.total_brands }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card text-white bg-warning">
+            <div class="card-body">
+                <h5 class="card-title">Loại sản phẩm</h5>
+                <h3 class="card-text">{{ stats.total_categories }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Trending Products -->
+<div class="row mb-4">
+    <div class="col-12">
+        <h2>Sản phẩm mới nhất</h2>
+    </div>
+</div>
+
+<div class="row">
+    {% for product in trending_products %}
+    <div class="col-md-3 col-sm-6 mb-4">
+        <div class="card product-card h-100">
+            {% if product.image_url %}
+            <img src="{{ product.image_url }}" class="card-img-top product-image" alt="{{ product.product_name }}">
+            {% else %}
+            <div class="card-img-top product-image d-flex align-items-center justify-content-center bg-light">
+                <i class="fas fa-box-open fa-3x text-muted"></i>
+                <div class="text-center mt-2">
+                    <small>Không có hình ảnh</small>
+                </div>
+            </div>
+            {% endif %}
+            <div class="card-body d-flex flex-column">
+                <h5 class="card-title">{{ product.product_name }}</h5>
+                <p class="card-text flex-grow-1">
+                    {% if product.brand %}
+                    <small class="text-muted">{{ product.brand.brand_name }}</small><br>
+                    {% endif %}
+                    {% if product.category %}
+                    <small class="text-muted">{{ product.category.category_name }}</small>
+                    {% endif %}
+                </p>
+                <div class="mt-3">
+                    {% if product.current_price %}
+                    <span class="price-badge fs-5">{{ product.current_price | format_price }}₫</span>
+                    {% if product.compare_price and product.compare_price > product.current_price %}
+                    <span class="text-decoration-line-through text-muted ms-2">{{ product.compare_price | format_price }}₫</span>
+                    {% endif %}
+                    {% else %}
+                    <span class="text-danger">Liên hệ để biết giá</span>
+                    {% endif %}
+                </div>
+                <div class="mt-2">
+                    <a href="{{ url_for('product.product_detail', product_id=product.product_id) }}" class="btn btn-sm btn-outline-primary w-100">Xem chi tiết</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+    {% if not trending_products %}
+    <div class="col-12">
+        <p class="text-center text-muted">Chưa có sản phẩm nào trong cơ sở dữ liệu.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Recent Activity / Analytics Preview -->
+<div class="row mt-5">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>Thống kê theo danh mục</h5>
+            </div>
+            <div class="card-body">
+                {% if stats.products_by_category %}
+                <canvas id="categoryChart" height="100"></canvas>
+                {% else %}
+                <p class="text-center text-muted">Chưa có dữ liệu</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>Top thương hiệu</h5>
+            </div>
+            <div class="card-body">
+                {% if stats.products_by_brand %}
+                <canvas id="brandChart" height="100"></canvas>
+                {% else %}
+                <p class="text-center text-muted">Chưa có dữ liệu</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Category Chart
+    const categoryCtx = document.getElementById('categoryChart');
+    if (categoryCtx) {
+        new Chart(categoryCtx, {
+            type: 'doughnut',
+            data: {
+                labels: {% raw %}{{ stats.products_by_category.keys|tojson }}{% endraw %},
+                datasets: [{
+                    data: {% raw %}{{ stats.products_by_category.values|tojson }}{% endraw %},
+                    backgroundColor: [
+                        '#ff6384',
+                        '#36a2eb',
+                        '#ffce56',
+                        '#4bc0c0',
+                        '#9966ff',
+                        '#ff9f40'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                    }
+                }
+            }
+        });
+    }
+
+    // Brand Chart
+    const brandCtx = document.getElementById('brandChart');
+    if (brandCtx) {
+        new Chart(brandCtx, {
+            type: 'bar',
+            data: {
+                labels: {% raw %}{{ stats.products_by_brand.keys|tojson }}{% endraw %},
+                datasets: [{
+                    label: 'Số sản phẩm',
+                    data: {% raw %}{{ stats.products_by_brand.values|tojson }}{% endraw %},
+                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false,
+                    },
+                    title: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

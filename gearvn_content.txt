@@ -1,0 +1,365 @@
+====================================================================================================
+[LANGUAGE: python]
+
+import requests
+
+from concurrent.futures import (
+    ThreadPoolExecutor
+)
+
+from DoAnKTLTPTDL.models.gpu_product import Product
+from models.source import Source
+
+from extensions.db import db
+
+
+# =========================
+# CONFIG
+# =========================
+
+BASE_URL = (
+    "https://gearvn.com/"
+    "collections/vga-card-man-hinh/"
+    "products.json"
+)
+
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 "
+        "(Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 "
+        "(KHTML, like Gecko) "
+        "Chrome/136.0.0.0 Safari/537.36"
+    )
+}
+
+LIMIT = 250
+
+MAX_PAGES = 10
+
+MAX_WORKERS = 5
+
+
+# =========================
+# SOURCE
+# =========================
+
+def get_or_create_source():
+
+    source = Source.query.filter_by(
+        source_name="GearVN API"
+    ).first()
+
+    if not source:
+
+        source = Source(
+            source_name="GearVN API",
+            base_url="https://gearvn.com"
+        )
+
+        db.session.add(source)
+
+        db.session.commit()
+
+    return source
+
+
+# =========================
+# CLEAN PRICE
+# =========================
+
+def clean_price(value):
+
+    try:
+
+        if value is None:
+            return None
+
+        return float(value)
+
+    except:
+
+        return None
+
+
+# =========================
+# FETCH PAGE
+# =========================
+
+def fetch_page(page):
+
+    print(f"Fetching page {page}")
+
+    try:
+
+        response = requests.get(
+
+            BASE_URL,
+
+            params={
+                "page": page,
+                "limit": LIMIT
+            },
+
+            headers=HEADERS,
+
+            timeout=30
+        )
+
+        if response.status_code != 200:
+
+            print(f"Page {page} failed")
+
+            return []
+
+        data = response.json()
+
+        products = data.get(
+            "products",
+            []
+        )
+
+        print(
+            f"Page {page}: "
+            f"{len(products)} products"
+        )
+
+        return products
+
+    except Exception as e:
+
+        print(e)
+
+        return []
+
+
+# =========================
+# SAVE PRODUCT
+# =========================
+
+def save_product(item, source):
+
+    try:
+
+        # =========================
+        # BASIC
+        # =========================
+
+        product_name = item.get(
+            "title",
+            ""
+        ).strip()
+
+        if not product_name:
+
+            return False
+
+        handle = item.get(
+            "handle",
+            ""
+        )
+
+        product_url = (
+            "https://gearvn.com/products/"
+            + handle
+        )
+
+        # =========================
+        # CHECK DUPLICATE
+        # =========================
+
+        exists = Product.query.filter_by(
+            product_url=product_url
+        ).first()
+
+        if exists:
+
+            print("Skipped:", product_name)
+
+            return False
+
+        # =========================
+        # VARIANT
+        # =========================
+
+        variant = {}
+
+        variants = item.get(
+            "variants",
+            []
+        )
+
+        if len(variants) > 0:
+
+            variant = variants[0]
+
+        # =========================
+        # IMAGE
+        # =========================
+
+        image_url = ""
+
+        image = item.get("image")
+
+        if image:
+
+            image_url = image.get(
+                "src",
+                ""
+            )
+
+        # =========================
+        # CREATE PRODUCT
+        # =========================
+
+        product = Product(
+
+            source_id=source.source_id,
+
+            # basic
+            product_name=product_name,
+
+            brand=item.get(
+                "vendor",
+                "Unknown"
+            ),
+
+            category=item.get(
+                "product_type",
+                "Unknown"
+            ),
+
+            product_url=product_url,
+
+            image_url=image_url,
+
+            # price
+            current_price=clean_price(
+                variant.get("price")
+            ),
+
+            compare_price=clean_price(
+                variant.get(
+                    "compare_at_price"
+                )
+            ),
+
+            currency="VND",
+
+            # stock
+            available=item.get(
+                "available",
+                False
+            ),
+
+            stock_quantity=variant.get(
+                "inventory_quantity",
+                0
+            ),
+
+            # extra
+            sku=variant.get(
+                "sku",
+                ""
+            ),
+
+            tags=item.get(
+                "tags",
+                ""
+            ),
+
+            body_html=item.get(
+                "body_html",
+                ""
+            ),
+
+            created_at=item.get(
+                "created_at",
+                ""
+            ),
+
+            updated_at=item.get(
+                "updated_at",
+                ""
+            )
+        )
+
+        db.session.add(product)
+
+        print("Inserted:", product_name)
+
+        return True
+
+    except Exception as e:
+
+        print("Save error:", e)
+
+        return False
+
+
+# =========================
+# MAIN CRAWLER
+# =========================
+
+def crawl_gearvn_gpu_api():
+
+    print()
+    print("========================")
+    print("GEARVN API CRAWLER")
+    print("========================")
+
+    source = get_or_create_source()
+
+    all_products = []
+
+    # =========================
+    # MULTITHREAD FETCH
+    # =========================
+
+    with ThreadPoolExecutor(
+        max_workers=MAX_WORKERS
+    ) as executor:
+
+        results = executor.map(
+            fetch_page,
+            range(1, MAX_PAGES + 1)
+        )
+
+        for products in results:
+
+            all_products.extend(products)
+
+    print()
+    print("========================")
+    print("TOTAL PRODUCTS")
+    print(len(all_products))
+    print("========================")
+
+    inserted_count = 0
+
+    # =========================
+    # SAVE DB
+    # =========================
+
+    for item in all_products:
+
+        success = save_product(
+            item,
+            source
+        )
+
+        if success:
+
+            inserted_count += 1
+
+    db.session.commit()
+
+    print()
+    print("========================")
+    print("CRAWL COMPLETED")
+    print("========================")
+    print("Inserted:", inserted_count)
+    print("========================")
+
+
+====================================================================================================

@@ -1,0 +1,16 @@
+Flask
+Flask-SQLAlchemy
+Flask-Migrate
+pyodbc
+requests
+beautifulsoup4
+lxml
+python-dotenv
+APScheduler
+pandas
+numpy
+matplotlib
+scikit-learn
+rapidfuzz
+fake-useragent
+tenacity

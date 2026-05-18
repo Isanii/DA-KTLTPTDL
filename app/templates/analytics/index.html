@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}Phân tích - Computer Hardware Analytics Platform{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2>Bảng điều khiển phân tích</h2>
+        <p class="lead">Tổng quan về thị trường linh kiện máy tính</p>
+    </div>
+</div>
+
+<!-- Stats Overview -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stats-card text-white bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">Tổng sản phẩm</h5>
+                <h3 class="card-text">{{ stats.total_products }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">Trung bình giá</h5>
+                <h3 class="card-text">{{ "%.0f"|format(stats.avg_price) }}₫</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card text-white bg-info">
+            <div class="card-body">
+                <h5 class="card-title">Sản phẩm mới (7 ngày)</h5>
+                <h3 class="card-text">{{ stats.recent_products }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card text-white bg-warning">
+            <div class="card-body">
+                <h5 class="card-title">Nguồn dữ liệu</h5>
+                <h3 class="card-text">{{ stats.total_sources }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>Top 10 sản phẩm hiệu năng cao nhất</h5>
+            </div>
+            <div class="card-body">
+                {% if top_performing %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Sản phẩm</th>
+                                <th>Thương hiệu</th>
+                                <th>Benchmark</th>
+                                <th>FPS 1080p</th>
+                                <th>Giá</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in top_performing %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ item.product.product_name }}</td>
+                                <td>{{ item.product.brand.brand_name if item.product.brand else 'N/A' }}</td>
+                                <td>{{ "%.0f"|format(item.benchmark_score) }}</td>
+                                <td>{{ item.fps_1080p }}</td>
+                                <td>{{ "%.0f"|format(item.product.current_price) }}₫</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-center text-muted py-4">Chưa có dữ liệu benchmark</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>Top 10 sản phẩm giá trị tốt nhất</h5>
+            </div>
+            <div class="card-body">
+                {% if best_value %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Sản phẩm</th>
+                                <th>Thương hiệu</th>
+                                <th>Benchmark</th>
+                                <th>Giá</th>
+                                <th>GIÁ TRỊ (Benchmark/Price)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in best_value %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ item.product.product_name }}</td>
+                                <td>{{ item.product.brand.brand_name if item.product.brand else 'N/A' }}</td>
+                                <td>{{ "%.0f"|format(item.benchmark_score) }}</td>
+                                <td>{{ "%.0f"|format(item.current_price) }}₫</td>
+                                <td>{{ "%.2f"|format(item.value_score) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-center text-muted py-4">Chưa có đủ để tính toán giá trị</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Distribution -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>Phân phối theo danh mục</h5>
+            </div>
+            <div class="card-body">
+                {% if stats.products_by_category %}
+                <canvas id="categoryDistributionChart" height="200"></canvas>
+                {% else %}
+                <p class="text-center text-muted">Chưa có dữ liệu</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Brand Distribution -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>Top 10 thương hiệu có nhiều sản phẩm nhất</h5>
+            </div>
+            <div class="card-body">
+                {% if stats.products_by_brand %}
+                <canvas id="brandDistributionChart" height="200"></canvas>
+                {% else %}
+                <p class="text-center text-muted">Chưa có dữ liệu</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Category Distribution Chart
+    const categoryCtx = document.getElementById('categoryDistributionChart');
+    if (categoryCtx) {
+        new Chart(categoryCtx, {
+            type: 'pie',
+            data: {
+                labels: {% raw %}{{ stats.products_by_category.keys|tojson }}{% endraw %},
+                datasets: [{
+                    data: {% raw %}{{ stats.products_by_category.values|tojson }}{% endraw %},
+                    backgroundColor: [
+                        '#ff6384',
+                        '#36a2eb',
+                        '#ffce56',
+                        '#4bc0c0',
+                        '#9966ff',
+                        '#ff9f40',
+                        '#ff6384',
+                        '#c9cbcf',
+                        '#4bc0c0',
+                        '#ff6384'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                    }
+                }
+            }
+        });
+    }
+
+    // Brand Distribution Chart
+    const brandCtx = document.getElementById('brandDistributionChart');
+    if (brandCtx) {
+        new Chart(brandCtx, {
+            type: 'horizontalBar',
+            data: {
+                labels: {% raw %}{{ stats.products_by_brand.keys|tojson }}{% endraw %},
+                datasets: [{
+                    label: 'Số sản phẩm',
+                    data: {% raw %}{{ stats.products_by_brand.values|tojson }}{% endraw %},
+                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false,
+                    }
+                },
+                scales: {
+                    xAxes: [{
+                        ticks: {
+                            beginAtZero: true,
+                            stepSize: 1
+                        }
+                    }]
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

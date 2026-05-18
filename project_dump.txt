@@ -1,0 +1,1365 @@
+# PROJECT TREE
+
+DoAnKTLTPTDL
+├── app.py
+├── config.py
+├── crawlers
+│   ├── base_crawler.py
+│   └── gearvn_api_crawler.py
+├── database
+│   └── seed_data.sql
+├── dump_project_full_txt_output.py
+├── extensions
+│   └── db.py
+├── models
+│   ├── benchmark.py
+│   ├── gpu_product.py
+│   ├── price_history.py
+│   ├── rating.py
+│   └── source.py
+├── project_dump.txt
+├── requirements.txt
+├── routes
+│   ├── analytics_routes.py
+│   ├── compare_routes.py
+│   ├── home_routes.py
+│   ├── product_routes.py
+│   └── search_routes.py
+├── scripts
+│   ├── run_crawlers.py
+│   └── update_prices.py
+├── services
+│   ├── analytics_service.py
+│   ├── compare_service.py
+│   ├── recommendation_service.py
+│   └── search_service.py
+├── static
+│   ├── css
+│   ├── images
+│   └── js
+├── templates
+│   ├── analytics
+│   ├── base.html
+│   ├── compare
+│   ├── home
+│   ├── products
+│   └── search
+└── utils
+    ├── helpers.py
+    ├── logger.py
+    └── normalization.py
+
+
+# SOURCE CODE
+
+
+====================================================================================================
+FILE: app.py
+====================================================================================================
+[LANGUAGE: python]
+
+from flask import Flask
+
+from config import Config
+from extensions.db import db
+
+def create_app():
+    app = Flask(__name__)
+
+    app.config.from_object(Config)
+
+    db.init_app(app)
+
+    with app.app_context():
+
+        from DoAnKTLTPTDL.models.gpu_product import Product
+        from models.source import Source
+
+        db.create_all()
+
+
+    @app.route("/")
+    def index():
+        return "Welcome to the Product Price Tracker API!"
+    return app
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(debug=True)
+
+
+====================================================================================================
+FILE: config.py
+====================================================================================================
+[LANGUAGE: python]
+
+import urllib
+from dotenv import load_dotenv
+
+load_dotenv()
+
+params = urllib.parse.quote_plus(
+    "DRIVER={ODBC Driver 17 for SQL Server};"
+    "SERVER=DESKTOP-C07CIB6;"
+    "DATABASE=LinhKienMayTinh;"
+    "Trusted_Connection=yes;"
+)
+
+class Config:
+    SQLALCHEMY_DATABASE_URI = f"mssql+pyodbc:///?odbc_connect={params}"
+
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+
+====================================================================================================
+FILE: dump_project_full_txt_output.py
+====================================================================================================
+[LANGUAGE: python]
+
+# -*- coding: utf-8 -*-
+"""
+dump_project_full.py
+
+Dump toàn bộ project:
+- In cây thư mục
+- Dump source code
+- Xuất ra project_dump.txt
+- Hỗ trợ nhiều loại project
+
+Chạy:
+    python dump_project_full.py "D:\\Project"
+
+Hoặc:
+    python dump_project_full.py
+"""
+
+import os
+import sys
+import ctypes
+
+
+# =========================================================
+# CONFIG
+# =========================================================
+
+IGNORE_DIRS = {
+    '.git',
+    '.vs',
+    'bin',
+    'obj',
+    '__pycache__',
+    'node_modules',
+    'venv',
+    '.idea',
+    '.vscode',
+    'dist',
+    'build',
+    '.next',
+    '.nuxt',
+    '.cache'
+}
+
+ALLOW_EXTENSIONS = {
+
+    # Python
+    '.py',
+
+    # .NET
+    '.cs',
+    '.csproj',
+    '.sln',
+    '.config',
+    '.xaml',
+
+    # Web
+    '.html',
+    '.css',
+    '.scss',
+    '.js',
+    '.ts',
+    '.tsx',
+    '.jsx',
+
+    # Config
+    '.json',
+    '.xml',
+    '.yml',
+    '.yaml',
+    '.ini',
+    '.env',
+
+    # Database
+    '.sql',
+
+    # Text
+    '.txt',
+    '.md',
+    '.csv',
+
+    # Other languages
+    '.php',
+    '.java',
+    '.kt',
+    '.go',
+    '.rs',
+    '.cpp',
+    '.c',
+    '.h',
+
+    # Git
+    '.gitignore',
+    '.gitattributes'
+}
+
+MEDIA_EXTENSIONS = {
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.svg',
+    '.ico',
+    '.webp',
+    '.bmp'
+}
+
+SPECIAL_FILES = {
+    '.env',
+    '.gitignore',
+    '.gitattributes'
+}
+
+OUTPUT_FILE = "project_dump.txt"
+
+
+# =========================================================
+# ADMIN
+# =========================================================
+
+def is_running_as_admin():
+
+    if os.name != "nt":
+        return False
+
+    try:
+        return bool(
+            ctypes.windll.shell32.IsUserAnAdmin()
+        )
+
+    except Exception:
+        return False
+
+
+def relaunch_as_admin():
+
+    if os.name != "nt":
+        return
+
+    if is_running_as_admin():
+        return
+
+    script = os.path.abspath(sys.argv[0])
+
+    params = ' '.join(
+        f'"{x}"'
+        for x in [script] + sys.argv[1:]
+    )
+
+    try:
+
+        ctypes.windll.shell32.ShellExecuteW(
+            None,
+            "runas",
+            sys.executable,
+            params,
+            None,
+            1
+        )
+
+        sys.exit(0)
+
+    except Exception as e:
+
+        print("Không thể nâng quyền admin.")
+        print("Lỗi:", e)
+
+        sys.exit(1)
+
+
+# =========================================================
+# UTILS
+# =========================================================
+
+def write_line(text, file_handle=None):
+
+    print(text)
+
+    if file_handle:
+        file_handle.write(text + "\n")
+
+
+def get_language(ext):
+
+    mapping = {
+
+        '.py': 'python',
+        '.cs': 'csharp',
+        '.js': 'javascript',
+        '.ts': 'typescript',
+        '.tsx': 'tsx',
+        '.jsx': 'jsx',
+        '.html': 'html',
+        '.css': 'css',
+        '.scss': 'scss',
+        '.json': 'json',
+        '.xml': 'xml',
+        '.sql': 'sql',
+        '.java': 'java',
+        '.cpp': 'cpp',
+        '.c': 'c',
+        '.h': 'c',
+        '.php': 'php',
+        '.go': 'go',
+        '.rs': 'rust',
+        '.yml': 'yaml',
+        '.yaml': 'yaml',
+        '.md': 'markdown'
+    }
+
+    return mapping.get(ext, '')
+
+
+# =========================================================
+# TREE
+# =========================================================
+
+def build_tree(root_path, out_file):
+
+    def walk(current_dir, prefix=""):
+
+        try:
+            items = os.listdir(current_dir)
+
+        except PermissionError:
+
+            write_line(
+                f"{prefix}└── [ACCESS DENIED]",
+                out_file
+            )
+
+            return
+
+        items = sorted(items, key=str.lower)
+
+        filtered = []
+
+        for item in items:
+
+            full = os.path.join(current_dir, item)
+
+            if os.path.isdir(full) and item in IGNORE_DIRS:
+                continue
+
+            filtered.append(item)
+
+        for index, item in enumerate(filtered):
+
+            full_path = os.path.join(current_dir, item)
+
+            is_last = index == len(filtered) - 1
+
+            connector = "└── " if is_last else "├── "
+
+            write_line(
+                f"{prefix}{connector}{item}",
+                out_file
+            )
+
+            if os.path.isdir(full_path):
+
+                extension = "    " if is_last else "│   "
+
+                walk(
+                    full_path,
+                    prefix + extension
+                )
+
+    write_line("# PROJECT TREE", out_file)
+
+    write_line("", out_file)
+
+    write_line(
+        os.path.basename(root_path),
+        out_file
+    )
+
+    walk(root_path)
+
+    write_line("", out_file)
+
+
+# =========================================================
+# SOURCE DUMP
+# =========================================================
+
+def dump_source_code(root_path, out_file):
+
+    write_line("\n# SOURCE CODE\n", out_file)
+
+    for root, dirs, files in os.walk(root_path):
+
+        dirs[:] = [
+            d for d in dirs
+            if d not in IGNORE_DIRS
+        ]
+
+        for file in files:
+
+            ext = os.path.splitext(file)[1].lower()
+
+            file_path = os.path.join(root, file)
+
+            rel_path = os.path.relpath(
+                file_path,
+                root_path
+            )
+
+            # =========================================
+            # MEDIA FILE
+            # =========================================
+
+            if ext in MEDIA_EXTENSIONS:
+
+                write_line(
+                    "\n" + "=" * 100,
+                    out_file
+                )
+
+                write_line(
+                    f"FILE: {rel_path}",
+                    out_file
+                )
+
+                write_line(
+                    "=" * 100,
+                    out_file
+                )
+
+                write_line(
+                    "[MEDIA FILE - SKIPPED]",
+                    out_file
+                )
+
+                continue
+
+            # =========================================
+            # CHECK EXTENSION
+            # =========================================
+
+            if (
+                ext not in ALLOW_EXTENSIONS
+                and file not in SPECIAL_FILES
+            ):
+                continue
+
+            # =========================================
+            # READ FILE
+            # =========================================
+
+            try:
+
+                with open(
+                    file_path,
+                    "r",
+                    encoding="utf-8",
+                    errors="ignore"
+                ) as f:
+
+                    content = f.read()
+
+                write_line(
+                    "\n" + "=" * 100,
+                    out_file
+                )
+
+                write_line(
+                    f"FILE: {rel_path}",
+                    out_file
+                )
+
+                write_line(
+                    "=" * 100,
+                    out_file
+                )
+
+                lang = get_language(ext)
+
+                write_line(
+                    f"[LANGUAGE: {lang}]",
+                    out_file
+                )
+
+                write_line("", out_file)
+
+                out_file.write(content)
+
+                if not content.endswith("\n"):
+                    out_file.write("\n")
+
+                write_line("", out_file)
+
+                print(f"[OK] {rel_path}")
+
+            except Exception as e:
+
+                print(
+                    f"[ERROR] {rel_path} -> {e}"
+                )
+
+
+# =========================================================
+# MAIN
+# =========================================================
+
+def main():
+
+    relaunch_as_admin()
+
+    # ==========================================
+    # GET PATH
+    # ==========================================
+
+    if len(sys.argv) >= 2:
+
+        root_path = sys.argv[1]
+
+    else:
+
+        print("Nhập đường dẫn project:")
+        print("Enter = dùng thư mục hiện tại")
+
+        user_input = input("Path: ").strip()
+
+        if user_input:
+            root_path = user_input
+        else:
+            root_path = os.getcwd()
+
+    root_path = os.path.abspath(root_path)
+
+    if not os.path.isdir(root_path):
+
+        print(f"❌ Không tồn tại thư mục: {root_path}")
+
+        sys.exit(1)
+
+    # ==========================================
+    # OUTPUT FILE
+    # ==========================================
+
+    output_path = os.path.join(
+        os.path.dirname(
+            os.path.abspath(__file__)
+        ),
+        OUTPUT_FILE
+    )
+
+    # ==========================================
+    # START
+    # ==========================================
+
+    try:
+
+        with open(
+            output_path,
+            "w",
+            encoding="utf-8"
+        ) as out_file:
+
+            build_tree(
+                root_path,
+                out_file
+            )
+
+            dump_source_code(
+                root_path,
+                out_file
+            )
+
+        print("\n✅ Dump hoàn tất.")
+
+        print(
+            f"📄 File output: {output_path}"
+        )
+
+    except Exception as e:
+
+        print("❌ Có lỗi:", e)
+
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
+
+
+====================================================================================================
+FILE: project_dump.txt
+====================================================================================================
+[LANGUAGE: ]
+
+
+
+
+====================================================================================================
+FILE: requirements.txt
+====================================================================================================
+[LANGUAGE: ]
+
+Flask
+Flask-SQLAlchemy
+pyodbc
+requests
+beautifulsoup4
+python-dotenv
+
+
+====================================================================================================
+FILE: crawlers\base_crawler.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: crawlers\gearvn_api_crawler.py
+====================================================================================================
+[LANGUAGE: python]
+
+import requests
+
+from concurrent.futures import (
+    ThreadPoolExecutor
+)
+
+from DoAnKTLTPTDL.models.gpu_product import Product
+from models.source import Source
+
+from extensions.db import db
+
+
+# =========================
+# CONFIG
+# =========================
+
+BASE_URL = (
+    "https://gearvn.com/"
+    "collections/vga-card-man-hinh/"
+    "products.json"
+)
+
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 "
+        "(Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 "
+        "(KHTML, like Gecko) "
+        "Chrome/136.0.0.0 Safari/537.36"
+    )
+}
+
+LIMIT = 250
+
+MAX_PAGES = 10
+
+MAX_WORKERS = 5
+
+
+# =========================
+# SOURCE
+# =========================
+
+def get_or_create_source():
+
+    source = Source.query.filter_by(
+        source_name="GearVN API"
+    ).first()
+
+    if not source:
+
+        source = Source(
+            source_name="GearVN API",
+            base_url="https://gearvn.com"
+        )
+
+        db.session.add(source)
+
+        db.session.commit()
+
+    return source
+
+
+# =========================
+# CLEAN PRICE
+# =========================
+
+def clean_price(value):
+
+    try:
+
+        if value is None:
+            return None
+
+        return float(value)
+
+    except:
+
+        return None
+
+
+# =========================
+# FETCH PAGE
+# =========================
+
+def fetch_page(page):
+
+    print(f"Fetching page {page}")
+
+    try:
+
+        response = requests.get(
+
+            BASE_URL,
+
+            params={
+                "page": page,
+                "limit": LIMIT
+            },
+
+            headers=HEADERS,
+
+            timeout=30
+        )
+
+        if response.status_code != 200:
+
+            print(f"Page {page} failed")
+
+            return []
+
+        data = response.json()
+
+        products = data.get(
+            "products",
+            []
+        )
+
+        print(
+            f"Page {page}: "
+            f"{len(products)} products"
+        )
+
+        return products
+
+    except Exception as e:
+
+        print(e)
+
+        return []
+
+
+# =========================
+# SAVE PRODUCT
+# =========================
+
+def save_product(item, source):
+
+    try:
+
+        # =========================
+        # BASIC
+        # =========================
+
+        product_name = item.get(
+            "title",
+            ""
+        ).strip()
+
+        if not product_name:
+
+            return False
+
+        handle = item.get(
+            "handle",
+            ""
+        )
+
+        product_url = (
+            "https://gearvn.com/products/"
+            + handle
+        )
+
+        # =========================
+        # CHECK DUPLICATE
+        # =========================
+
+        exists = Product.query.filter_by(
+            product_url=product_url
+        ).first()
+
+        if exists:
+
+            print("Skipped:", product_name)
+
+            return False
+
+        # =========================
+        # VARIANT
+        # =========================
+
+        variant = {}
+
+        variants = item.get(
+            "variants",
+            []
+        )
+
+        if len(variants) > 0:
+
+            variant = variants[0]
+
+        # =========================
+        # IMAGE
+        # =========================
+
+        image_url = ""
+
+        image = item.get("image")
+
+        if image:
+
+            image_url = image.get(
+                "src",
+                ""
+            )
+
+        # =========================
+        # CREATE PRODUCT
+        # =========================
+
+        product = Product(
+
+            source_id=source.source_id,
+
+            # basic
+            product_name=product_name,
+
+            brand=item.get(
+                "vendor",
+                "Unknown"
+            ),
+
+            category=item.get(
+                "product_type",
+                "Unknown"
+            ),
+
+            product_url=product_url,
+
+            image_url=image_url,
+
+            # price
+            current_price=clean_price(
+                variant.get("price")
+            ),
+
+            compare_price=clean_price(
+                variant.get(
+                    "compare_at_price"
+                )
+            ),
+
+            currency="VND",
+
+            # stock
+            available=item.get(
+                "available",
+                False
+            ),
+
+            stock_quantity=variant.get(
+                "inventory_quantity",
+                0
+            ),
+
+            # extra
+            sku=variant.get(
+                "sku",
+                ""
+            ),
+
+            tags=item.get(
+                "tags",
+                ""
+            ),
+
+            body_html=item.get(
+                "body_html",
+                ""
+            ),
+
+            created_at=item.get(
+                "created_at",
+                ""
+            ),
+
+            updated_at=item.get(
+                "updated_at",
+                ""
+            )
+        )
+
+        db.session.add(product)
+
+        print("Inserted:", product_name)
+
+        return True
+
+    except Exception as e:
+
+        print("Save error:", e)
+
+        return False
+
+
+# =========================
+# MAIN CRAWLER
+# =========================
+
+def crawl_gearvn_gpu_api():
+
+    print()
+    print("========================")
+    print("GEARVN API CRAWLER")
+    print("========================")
+
+    source = get_or_create_source()
+
+    all_products = []
+
+    # =========================
+    # MULTITHREAD FETCH
+    # =========================
+
+    with ThreadPoolExecutor(
+        max_workers=MAX_WORKERS
+    ) as executor:
+
+        results = executor.map(
+            fetch_page,
+            range(1, MAX_PAGES + 1)
+        )
+
+        for products in results:
+
+            all_products.extend(products)
+
+    print()
+    print("========================")
+    print("TOTAL PRODUCTS")
+    print(len(all_products))
+    print("========================")
+
+    inserted_count = 0
+
+    # =========================
+    # SAVE DB
+    # =========================
+
+    for item in all_products:
+
+        success = save_product(
+            item,
+            source
+        )
+
+        if success:
+
+            inserted_count += 1
+
+    db.session.commit()
+
+    print()
+    print("========================")
+    print("CRAWL COMPLETED")
+    print("========================")
+    print("Inserted:", inserted_count)
+    print("========================")
+
+
+====================================================================================================
+FILE: database\seed_data.sql
+====================================================================================================
+[LANGUAGE: sql]
+
+
+
+
+====================================================================================================
+FILE: extensions\db.py
+====================================================================================================
+[LANGUAGE: python]
+
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy()
+
+
+====================================================================================================
+FILE: models\benchmark.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: models\gpu_product.py
+====================================================================================================
+[LANGUAGE: python]
+
+from extensions.db import db
+
+
+class GPUProduct(db.Model):
+
+    __tablename__ = "gpu_products"
+
+    # =========================
+    # PRIMARY KEY
+    # =========================
+
+    product_id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
+
+    # =========================
+    # SOURCE
+    # =========================
+
+    source_id = db.Column(
+        db.Integer,
+        db.ForeignKey("sources.source_id")
+    )
+
+    # =========================
+    # BASIC INFO
+    # =========================
+
+    product_name = db.Column(
+        db.String(500),
+        nullable=False
+    )
+
+    brand = db.Column(
+        db.String(100)
+    )
+
+    category = db.Column(
+        db.String(100)
+    )
+
+    product_url = db.Column(
+        db.String(1000),
+        unique=True
+    )
+
+    image_url = db.Column(
+        db.Text
+    )
+
+    # =========================
+    # PRICE
+    # =========================
+
+    current_price = db.Column(
+        db.Float
+    )
+
+    compare_price = db.Column(
+        db.Float
+    )
+
+    currency = db.Column(
+        db.String(10)
+    )
+
+    # =========================
+    # STOCK
+    # =========================
+
+    available = db.Column(
+        db.Boolean
+    )
+
+    stock_quantity = db.Column(
+        db.Integer
+    )
+
+    # =========================
+    # EXTRA
+    # =========================
+
+    sku = db.Column(
+        db.String(200)
+    )
+
+    tags = db.Column(
+        db.Text
+    )
+
+    body_html = db.Column(
+        db.Text
+    )
+
+    created_at = db.Column(
+        db.String(100)
+    )
+
+    updated_at = db.Column(
+        db.String(100)
+    )
+
+
+====================================================================================================
+FILE: models\price_history.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: models\rating.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: models\source.py
+====================================================================================================
+[LANGUAGE: python]
+
+from extensions.db import db
+
+class Source(db.Model):
+    __tablename__ = "sources"
+
+    source_id = db.Column(db.Integer, primary_key=True)
+
+    source_name = db.Column(db.String(100), nullable=False)
+
+    base_url = db.Column(db.String(255))
+
+    created_at = db.Column(
+        db.DateTime,
+        server_default=db.func.now()
+    )
+
+
+====================================================================================================
+FILE: routes\analytics_routes.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: routes\compare_routes.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: routes\home_routes.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: routes\product_routes.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: routes\search_routes.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: scripts\run_crawlers.py
+====================================================================================================
+[LANGUAGE: python]
+
+# scripts/run_crawlers.py
+
+# =========================
+# IMPORT THƯ VIỆN
+# =========================
+
+# Dùng để xử lý đường dẫn project
+import sys
+import os
+
+
+# =========================
+# THÊM ROOT PROJECT VÀO PYTHON PATH
+# =========================
+
+# __file__
+# = đường dẫn file hiện tại
+
+# dirname lần 1
+# = folder scripts
+
+# dirname lần 2
+# = folder project gốc
+
+ROOT_DIR = os.path.dirname(
+    os.path.dirname(__file__)
+)
+
+# Thêm root project vào Python path
+# để import app, models, crawlers
+sys.path.append(ROOT_DIR)
+
+
+# =========================
+# IMPORT FLASK APP
+# =========================
+
+# Import app Flask
+from app import app
+
+
+# =========================
+# IMPORT CRAWLER
+# =========================
+
+# Import hàm crawler GearVN
+from crawlers.gearvn_api_crawler import (
+    crawl_gearvn_gpu_api
+)
+
+
+# =========================
+# CHẠY APP CONTEXT
+# =========================
+
+# Flask SQLAlchemy cần app context
+# để thao tác database
+
+with app.app_context():
+
+    print()
+    print("========================")
+    print("STARTING CRAWLER...")
+    print("========================")
+    print()
+
+    # Chạy crawler GPU
+    crawl_gearvn_gpu_api()
+
+    print()
+    print("========================")
+    print("CRAWLER FINISHED!")
+    print("========================")
+
+
+====================================================================================================
+FILE: scripts\update_prices.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: services\analytics_service.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: services\compare_service.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: services\recommendation_service.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: services\search_service.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: templates\base.html
+====================================================================================================
+[LANGUAGE: html]
+
+
+
+
+====================================================================================================
+FILE: utils\helpers.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: utils\logger.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+
+
+====================================================================================================
+FILE: utils\normalization.py
+====================================================================================================
+[LANGUAGE: python]
+
+
+

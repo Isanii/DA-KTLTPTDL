@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}So sánh sản phẩm - Computer Hardware Analytics Platform{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1>So sánh sản phẩm</h1>
+        <p class="lead">Chọn jusqu'à 4 sản phẩm để so sánh chi tiết các thông số kỹ thuật, giá và hiệu năng.</p>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5>Hướng dẫn sử dụng</h5>
+            </div>
+            <div class="card-body">
+                <ol>
+                    <li>Tìm kiếm sản phẩm bạn muốn so sánh bằng thanh tìm kiếm ở trên navbar hoặc trang <a href="{{ url_for('search.search') }}">Tìm kiếm</a>.</li>
+                    <li>Trên trang chi tiết sản phẩm, nhấn nút "Thêm vào so sánh" để thêm sản phẩm vào danh sách so sánh.</li>
+                    <li>Bạn có thể xem danh sách sản phẩm đã chọn bằng cách nhấn biểu tượng cân bằng ở góc phải dưới của màn hình.</li>
+                    <li>Khi đã chọn đủ sản phẩm, nhấn "Xem kết quả so sánh" để xem bảng so sánh chi tiết.</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Danh sách so sánh hiện tại</h5>
+            </div>
+            <div class="card-body">
+                {% set compare_cookie = request.cookies.get('compare_list', '') %}
+                {% set compare_ids = compare_cookie.split(',') if compare_cookie else [] %}
+                {% set compare_count = compare_ids|length %}
+                {% if compare_count > 0 %}
+                <p><strong>Đã chọn {{ compare_count }}/4 sản phẩm</strong></p>
+                <div class="progress">
+                    <div class="progress-bar" role="progressbar" style="width: {{ (compare_count/4)*100 }}%" aria-valuenow="{{ compare_count }}" aria-valuemin="0" aria-valuemax="4">
+                        {{ compare_count }}/4
+                    </div>
+                </div>
+                <a href="{{ url_for('compare.compare_results') }}" class="btn btn-primary w-100 mt-3">Xem kết quả so sánh</a>
+                <a href="{{ url_for('compare.clear_compare') }}" class="btn btn-outline-danger w-100 mt-2">Xóa danh sách</a>
+                {% else %}
+                <p class="text-muted">Chưa có sản phẩm nào trong danh sách so sánh.</p>
+                <a href="{{ url_for('search.search') }}" class="btn btn-outline-primary w-100">Tìm kiếm sản phẩm</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Add Product (Optional) -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>Thêm sản phẩm nhanh</h5>
+            </div>
+            <div class="card-body">
+                <form id="quick-add-form" class="d-flex">
+                    <input type="text" class="form-control me-2" id="quick-search" placeholder="Nhập tên sản phẩm..." autocomplete="off">
+                    <button class="btn btn-outline-success" type="button">Tìm và thêm</button>
+                </form>
+                <div id="quick-search-results" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('quick-add-form');
+    const searchInput = document.getElementById('quick-search');
+    const resultsDiv = document.getElementById('quick-search-results');
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+    });
+
+    searchInput.addEventListener('input', function() {
+        const query = this.value.trim();
+        if (query.length < 2) {
+            resultsDiv.innerHTML = '';
+            return;
+        }
+
+        // Simple search via fetch (we'll use the search suggestions endpoint if available, or fallback to search)
+        fetch(`/search-suggestions?q=${encodeURIComponent(query)}`)
+            .then(response => response.json())
+            .then(data => {
+                // If we have a search suggestions endpoint, use it
+                if (Array.isArray(data)) {
+                    displayResults(data.map(item => ({name: item})));
+                } else {
+                    // Fallback: redirect to search page
+                    window.location.href = `/search/?q=${encodeURIComponent(query)}`;
+                }
+            })
+            .catch(() => {
+                // Fallback: redirect to search page
+                window.location.href = `/search/?q=${encodeURIComponent(query)}`;
+            });
+    });
+
+    function displayResults(products) {
+        if (products.length === 0) {
+            resultsDiv.innerHTML = '<p class="text-muted">Không tìm thấy sản phẩm nào.</p>';
+            return;
+        }
+
+        let html = '<div class="list-group">';
+        products.forEach(product => {
+            html += `
+                <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                   data-product-name="${escapeHtml(product.name)}">
+                    ${escapeHtml(product.name)}
+                    <span class="badge bg-primary rounded-pill">Thêm</span>
+                </a>
+            `;
+        });
+        html += '</div>';
+        resultsDiv.innerHTML = html;
+
+        // Add click listeners to the result items
+        resultsDiv.querySelectorAll('.list-group-item').forEach(item => {
+            item.addEventListener('click', function() {
+                const productName = this.getAttribute('data-product-name');
+                // In a real app, we would find the product ID by name and add it via the compare add endpoint.
+                // For simplicity, we'll just alert and then redirect to search to let the user add from there.
+                alert(`Bạn đã chọn "${productName}". Hãy vào trang chi tiết sản phẩm để thêm vào so sánh.`);
+                // Clear the search
+                searchInput.value = '';
+                resultsDiv.innerHTML = '';
+            });
+        });
+    }
+
+    function escapeHtml(text) {
+        const map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return text.replace(/[&<>"']/g, m => map[m]);
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.product_name }} - Computer Hardware Analytics Platform{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h1>{{ product.product_name }}</h1>
+        <p class="lead">Chi tiết sản phẩm</p>
+    </div>
+    <div class="col-md-4 text-md-end">
+        <a href="{{ url_for('product.product_list') }}" class="btn btn-outline-secondary">← Về danh sách sản phẩm</a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                {% if product.image_url %}
+                <img src="{{ product.image_url }}" class="img-fluid product-image" alt="{{ product.product_name }}">
+                {% else %}
+                <div class="bg-light p-4">
+                    <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                    <p class="text-muted">Không có hình ảnh</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <h2>Thông tin sản phẩm</h2>
+                <hr>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Tên sản phẩm:</div>
+                    <div class="col-md-8">{{ product.product_name }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Thương hiệu:</div>
+                    <div class="col-md-8">
+                        {% if product.brand %}
+                        {{ product.brand.brand_name }}
+                        {% else %}
+                        <span class="text-muted">Không có thông tin</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Danh mục:</div>
+                    <div class="col-md-8">
+                        {% if product.category %}
+                        {{ product.category.category_name }}
+                        {% else %}
+                        <span class="text-muted">Không có thông tin</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Giá hiện tại:</div>
+                    <div class="col-md-8">
+                        {% if product.current_price %}
+                        <span class="h4 text-success">{{ product.current_price | format_price }}₫</span>
+                        {% else %}
+                        <span class="text-danger">Liên hệ để biết giá</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Giá сравнения:</div>
+                    <div class="col-md-8">
+                        {% if product.compare_price %}
+                        <span class="text-muted">{{ product.compare_price | format_price }}₫</span>
+                        {% if product.current_price and product.compare_price > product.current_price %}
+                        <span class="ms-2"> (Giảm {{ ((product.compare_price - product.current_price) / product.compare_price * 100) | round(0) }}%)</span>
+                        {% endif %}
+                        {% else %}
+                        <span class="text-muted">Không có thông tin</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Tình trạng hàng:</div>
+                    <div class="col-md-8">
+                        {% if product.stock_quantity is not none %}
+                        {% if product.stock_quantity > 0 %}
+                        <span class="badge bg-success">Còn hàng ({{ product.stock_quantity }})</span>
+                        {% else %}
+                        <span class="bg-secondary text-white rounded-pill p-2">Hết hàng</span>
+                        {% endif %}
+                        {% else %}
+                        <span class="text-muted">Không có thông tin</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">URL sản phẩm:</div>
+                    <div class="col-md-8">
+                        {% if product.product_url %}
+                        <a href="{{ product.product_url }}" target="_blank" class="link-primary">{{ product.product_url }}</a>
+                        {% else %}
+                        <span class="text-muted">Không có URL</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if product.body_html %}
+                <hr>
+                <h2>Mô tả sản phẩm</h2>
+                <div>{{ product.body_html | safe }}</div>
+                {% endif %}
+
+                <div class="mt-4">
+                    <a href="{{ url_for('product.product_list') }}" class="btn btn-outline-secondary me-2">← Về danh sách</a>
+                    {% if product.brand or product.category %}
+                    <a href="{{ url_for('product.product_list', brand_id=product.brand.brand_id if product.brand else None, category_id=product.category.category_id if product.category else None) }}" class="btn btn-outline-primary">Xem sản phẩm cùng loại</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
